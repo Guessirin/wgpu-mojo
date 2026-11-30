@@ -163,7 +163,7 @@ fn map(raw_p: vec3<f32>) -> f32 {
     let socket = sd_ellipsoid(socketPos, vec3<f32>(0.055, 0.045, 0.075));
     body = opSmoothSubtraction(socket, body, 0.025);
 
-    let eyePos = sym_p - vec3<f32>(0.182, 0.48, 0.305);
+    let eyePos = sym_p - vec3<f32>(0.182, 0.48, 0.325);
     let eye = sd_ellipsoid(eyePos, vec3<f32>(0.036, 0.032, 0.048));
     body = opSmoothUnion(body, eye, 0.0);      
     
