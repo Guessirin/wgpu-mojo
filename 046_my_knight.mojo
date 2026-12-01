@@ -156,8 +156,13 @@ fn map(raw_p: vec3<f32>) -> f32 {
     body = smin(body, snout, 0.08);
 
     let sym_p = vec3<f32>(abs(p.x), p.y, p.z);
-    let ear = sd_capsule(sym_p, vec3<f32>(0.11, 0.66, 0.05), vec3<f32>(0.14, 0.90, -0.02), 0.045);
-    body = smin(body, ear, 0.04);
+    //let ear = sd_capsule(sym_p, vec3<f32>(0.11, 0.66, 0.05), vec3<f32>(0.14, 0.90, -0.02), 0.045);
+    //let ear = sd_ellipsoid(p - vec3<f32>(0.11, 0.66, 0.05), vec3<f32>(0.34, 0.11, 0.35));
+    //body = smin(body, ear, 0.04);
+    
+    let ear_p = vec3<f32>(abs(p.x) - 0.15, p.y - 0.38, p.z - 0.05);
+    let ear = sd_ellipsoid(ear_p, vec3<f32>(0.075, 0.51, 0.12));
+    body = opSmoothUnion(body, ear , 0.03);
 
     let socketPos = sym_p - vec3<f32>(0.155, 0.48, 0.30);
     let socket = sd_ellipsoid(socketPos, vec3<f32>(0.055, 0.045, 0.075));
