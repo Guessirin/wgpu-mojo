@@ -133,12 +133,12 @@ fn rotZ(p: vec3<f32>, a: f32) -> vec3<f32> {
     return vec3<f32>(c * p.x - s * p.y, s * p.x + c * p.y, p.z);
 }
 
-fn mapKnight(pos: vec3<f32>) -> f32 {
-    //let c = cos(U.time * 0.6);
-    //let s = sin(U.time * 0.6);
+fn mapKnight(p_in: vec3<f32>) -> f32 {
+    let c = cos(U.time * 0.6);
+    let s = sin(U.time * 0.6);
+    //let sym = vec3<f32>(abs(p_in.x), p_in.y, p_in.z);
+    let pos = vec3<f32>(c * p_in.x + s * p_in.z, p_in.y, -s * p_in.x + c * p_in.z);
     let sym = vec3<f32>(abs(pos.x), pos.y, pos.z);
-    //let sym = vec3<f32>(c * pos.x + s * pos.z, pos.y, -s * pos.x + c * pos.z);
-    //let p = sym;
 
     let base1 = sdRoundCone(pos - vec3<f32>(0.0, -1.15, 0.0), 0.62, 0.52, 0.18);
     let base2 = sdRoundCone(pos - vec3<f32>(0.0, -0.97, 0.0), 0.50, 0.34, 0.25);
