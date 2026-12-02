@@ -29,6 +29,8 @@ from wgpu.rendercanvas import RenderCanvas
 from wgpu._backend.wgpu_native.nulls import null_opaque
 from std import io
 
+from std.time import perf_counter_ns
+
 comptime WIN_W = 960
 comptime WIN_H = 540
 
@@ -286,11 +288,13 @@ def main() raises:
     _ = bgl^
 
     print("Rendering — close the window to quit.")
-    var start_time = io.time.perf_counter()
+    #var start_time = io.time.perf_counter()
+    var start_time = perf_counter_ns()
     var frame_idx = 0
 
     while canvas.is_open():
-        var elapsed = Float32((io.time.perf_counter() - start_time) / 1e9)
+        #var elapsed = Float32((io.time.perf_counter() - start_time) / 1e9)
+        var elapsed = (Float32(perf_counter_ns() - start_time)) / 1e9
         canvas.poll()
 
         var frame = canvas.next_frame()
