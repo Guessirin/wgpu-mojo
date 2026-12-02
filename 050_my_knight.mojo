@@ -153,10 +153,10 @@ fn map(raw_p: vec3<f32>) -> f32 {
 
     let neck1 = sd_capsule(p, vec3<f32>(0.0, -0.75, -0.05), vec3<f32>(0.0, 0.35, 0.15), 0.30);
     //let neck = sdCapsule(pos, vec3<f32>(0.0, -0.25, 0.02), vec3<f32>(0.0, 0.48, -0.10), 0.24);
-    let neck2 = sd_capsule(p, vec3<f32>(0.0, -0.25, 0.02), vec3<f32>(0.0, 0.48, -0.10), 0.24);
+    //let neck2 = sd_ellipsoid(p - vec3<f32>(0.0, -0.25, 0.02), vec3<f32>(0.0, 0.48, -0.10));
     let chest = sd_ellipsoid(p - vec3<f32>(0.0, -0.35, 0.14), vec3<f32>(0.34, 0.42, 0.36));
     body = smin(body, neck1, 0.12);
-    body = smin(body, neck2, 0.12);
+    //body = smin(body, neck2, 0.12);
     body = smin(body, chest, 0.10);
 
     let cranium = sd_ellipsoid(p - vec3<f32>(0.0, 0.48, 0.12), vec3<f32>(0.24, 0.26, 0.30));
