@@ -151,12 +151,9 @@ fn map(raw_p: vec3<f32>) -> f32 {
     let collar = sd_ellipsoid(p - vec3<f32>(0.0, -0.82, 0.0), vec3<f32>(0.48, 0.12, 0.48));
     var body = smin(base, collar, 0.06);
 
-    let neck1 = sd_capsule(p, vec3<f32>(0.0, -0.75, -0.05), vec3<f32>(0.0, 0.35, 0.15), 0.30);
-    //let neck = sdCapsule(pos, vec3<f32>(0.0, -0.25, 0.02), vec3<f32>(0.0, 0.48, -0.10), 0.24);
-    //let neck2 = sd_ellipsoid(p - vec3<f32>(0.0, -0.25, 0.02), vec3<f32>(0.0, 0.48, -0.10));
+    let neck = sd_capsule(p, vec3<f32>(0.0, -0.75, -0.05), vec3<f32>(0.0, 0.35, 0.15), 0.30);
     let chest = sd_ellipsoid(p - vec3<f32>(0.0, -0.35, 0.14), vec3<f32>(0.34, 0.42, 0.36));
-    body = smin(body, neck1, 0.12);
-    //body = smin(body, neck2, 0.12);
+    body = smin(body, neck, 0.12);
     body = smin(body, chest, 0.10);
 
     let cranium = sd_ellipsoid(p - vec3<f32>(0.0, 0.48, 0.12), vec3<f32>(0.24, 0.26, 0.30));
@@ -169,19 +166,32 @@ fn map(raw_p: vec3<f32>) -> f32 {
     //let ear = sd_ellipsoid(p - vec3<f32>(0.11, 0.66, 0.05), vec3<f32>(0.34, 0.11, 0.35));
     //body = smin(body, ear, 0.04);
     
-    let ear_p = vec3<f32>(abs(p.x) - 0.15, p.y - 0.38, p.z - 0.00);
+    let ear_p = vec3<f32>(abs(p.x) - 0.15, p.y - 0.38, p.z - 0.05);
     let ear = sd_ellipsoid(ear_p, vec3<f32>(0.075, 0.51, 0.12));
     body = opSmoothUnion(body, ear , 0.03);
 
-    let socketPos = sym_p - vec3<f32>(0.255, 0.48, 0.30);
+    let socketPos = sym_p - vec3<f32>(0.155, 0.48, 0.30);
     let socket = sd_ellipsoid(socketPos, vec3<f32>(0.055, 0.045, 0.075));
     body = opSmoothSubtraction(socket, body, 0.025);
 
-    let eyePos = sym_p - vec3<f32>(0.222, 0.48, 0.255);
+    let eyePos = sym_p - vec3<f32>(0.182, 0.48, 0.325);
     let eye = sd_ellipsoid(eyePos, vec3<f32>(0.036, 0.032, 0.048));
     body = opSmoothUnion(body, eye, 0.0);      
     
-   var mane = 1e5;
+    if (p.y > -0.65 && p.y < 0.72 && p.z < 0.05) {
+        let wave = sin(p.y * 28.0) * 0.035;
+        let maneCrest = sd_capsule(
+            p + vec3<f32>(0.0, 0.0, wave),
+            vec3<f32>(0.0, -0.62, -0.34),
+            vec3<f32>(0.0, 0.65, -0.14),
+            0.09
+        );
+        
+        let blade = max(maneCrest, abs(p.x) - 0.06);
+        body = smin(body, blade, 0.04);
+    }
+    
+    var mane = 1e5;
     for (var i=0; i<6; i=i+1) {
         let t = f32(i) / 5.0;
         let crestPos = vec3<f32>(
