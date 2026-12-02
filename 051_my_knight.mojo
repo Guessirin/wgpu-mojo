@@ -121,6 +121,12 @@ fn smin(a: f32, b: f32, k: f32) -> f32 {
     return mix(b, a, h) - k * h * (1.0 - h);
 }
 
+fn rot_x(p: vec3<f32>, a: f32) -> vec3<f32> {
+    let c = cos(a);
+    let s = sin(a);
+    return vec3<f32>(p.x, c * p.y - s * p.z, s * p.y + c * p.z);
+}
+
 fn rot_y(p: vec3<f32>, a: f32) -> vec3<f32> {
     let c = cos(a);
     let s = sin(a);
@@ -175,19 +181,21 @@ fn map(raw_p: vec3<f32>) -> f32 {
     let eye = sd_ellipsoid(eyePos, vec3<f32>(0.036, 0.032, 0.048));
     body = opSmoothUnion(body, eye, 0.0);      
     
-    if (p.y > -0.65 && p.y < 0.72 && p.z < 0.05) {
-        let wave = sin(p.y * 28.0) * 0.035;
-        let maneCrest = sd_capsule(
-            p + vec3<f32>(0.0, 0.0, wave),
-            vec3<f32>(0.0, -0.62, -0.34),
-            vec3<f32>(0.0, 0.65, -0.14),
-            0.09
+   var mane = 1e5;
+    for (var i=0; i<6; i=i+1) {
+        let t = f32(i) / 5.0;
+        let crestPos = vec3<f32>(
+            0.0,
+            mix(-0.22, 0.72, t),
+            mix(-0.24, -0.22, t) - 0.05 * sin(t * 3.14159)
         );
+        var mp = p - crestPos;
+        mp = rot_x(mp, -0.35 + t * 0.4);
         
-        let blade = max(maneCrest, abs(p.x) - 0.06);
-        //body = smin(body, blade, 0.04);
+        let tuft = sd_ellipsoid(mp, vec3<f32>(0.045, 0.11, 0.13));
+        mane = opSmoothUnion(mane, tuft, 0.035);
     }
-
+    body = opSmoothUnion(body, mane, 0.0);
     
     return body;
 }
