@@ -121,8 +121,10 @@ fn shade(frag_coord: vec2<f32>) -> vec3<f32> {
 // ===========================================================================
 fn hitTestSDF(screen_px: vec2<f32>) -> bool {
     let uv = (screen_px * 2.0 - U.resolution.xy) / U.resolution.y;
-    let ro = vec3<f32>(0.0, 0.0, 3.0);
-    let rd = normalize(vec3<f32>(uv.x, -uv.y, -1.5));
+    //let ro = vec3<f32>(0.0, 0.0, 3.0);
+    //let rd = normalize(vec3<f32>(uv.x, -uv.y, -1.5));
+    let ro = vec3<f32>(0.0, 0.0, -3.0);
+    let rd = normalize(vec3<f32>(uv, 1.0));
 
     var t = 0.0;
     for (var i=0; i<64; i++) {
