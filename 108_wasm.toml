@@ -1,0 +1,36 @@
+# wasm.toml — Passive manifest for wasm64 browser builds (ludens-wasm-rt driver)
+
+[build]
+# Compiler defines passed to `mojo build -D ...`
+# WGPU_TARGET=web switches wgpu-mojo to emit direct `env` imports for WebGPU
+# instead of dynamically loading libwgpu_native via dlopen.
+defines = [
+    "WGPU_TARGET=web",
+    "WGPU_LINK=static",
+]
+
+# Extra include directories passed via `-I` so Mojo can resolve the `wgpu` package
+include_dirs = [
+    ".",
+]
+
+# Optional C bridge sources compiled with clang (`--target=wasm64-unknown-unknown`).
+# Leave empty if relying solely on the shared `ludens-wasm-rt` runtime symbols.
+c_sources = []
+
+# Extra flags passed to `wasm-ld`
+ldflags = [
+    "--allow-undefined",
+    "--export-dynamic",
+]
+
+# Entry-point Mojo targets to compile into build/web/<name>.wasm
+[[targets]]
+name = "triangle"
+entry = "examples/web/triangle_web.mojo"
+output = "build/web/triangle.wasm"
+
+[[targets]]
+name = "compute"
+entry = "examples/web/compute_web.mojo"
+output = "build/web/compute.wasm"
