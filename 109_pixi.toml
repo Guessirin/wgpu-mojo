@@ -1,0 +1,27 @@
+[workspace]
+name = "my-wgpu-wasm-app"
+channels = [
+    "https://repo.prefix.dev/modular-community",
+    "https://conda.modular.com/max",
+    "conda-forge",
+]
+platforms = ["linux-64", "osx-arm64"]
+
+[dependencies]
+mojo = "*"
+wgpu-mojo = "*"
+
+# Isolated LLVM toolchain for wasm64 retargeting & linking
+[feature.wasm.dependencies]
+clang = ">=23,<24"
+llvm = ">=23,<24"
+lld = ">=23,<24"
+python = ">=3.11"
+
+[environments]
+default = []
+wasm = ["wasm"]
+
+[tasks]
+build-web = { cmd = "python scripts/build_wasm.py --manifest wasm.toml", env = { WGPU_TARGET = "web" } }
+serve-web = "python -m http.server 8000 --directory build/web"
