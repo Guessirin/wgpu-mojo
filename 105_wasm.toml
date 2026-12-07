@@ -1,0 +1,29 @@
+[target]
+triple = "wasm64-unknown-unknown"
+cpu = "generic"
+features = "+memory64,+bulk-memory,+mutable-globals,+sign-ext"
+
+[mojo]
+defines = ["WGPU_TARGET=web"]
+emit = "llvm"
+
+[build]
+entry = "src/main_web.mojo"
+output_dir = "build/web"
+wasm_name = "app.wasm"
+# Leave c_sources empty if using the shared JS/WASM runtime symbols
+c_sources = []
+
+[linker]
+tool = "wasm-ld"
+flags = [
+    "--no-entry",
+    "--export-dynamic",
+    "--allow-undefined",
+    "--import-memory",
+    "-mwasm64",
+]
+
+[web]
+host_js = "web/webgpu_host.mjs"
+layout_json = "web/webgpu_layout.json"
