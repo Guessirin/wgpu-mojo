@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>wgpu-mojo WebAssembly</title>
+  <style>
+    body {
+      margin: 0;
+      background: #111;
+      display: grid;
+      place-items: center;
+      height: 100vh;
+    }
+    canvas {
+      width: 800px;
+      height: 600px;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="canvas" width="800" height="600"></canvas>
+
+  <script type="module">
+    import { loadWasm } from "./web/wgpu_loader.mjs";
+    import { startHost } from "./web/webgpu_host.mjs";
+
+    async function run() {
+      if (!navigator.gpu) {
+        document.title = "WebGPU not supported";
+        console.error("WebGPU is not available in this browser.");
+        return;
+      }
+
+      // Instantiate the compiled wasm64 module with the WebGPU JS translation layer
+      const wasmModule = await loadWasm("./build/web/app_web.wasm");
+
+      // Calls exported init() and drives frame(handle, dt) via requestAnimationFrame
+      startHost(wasmModule, { canvasSelector: "#canvas" });
+    }
+
+    run();
+  </script>
+</body>
+</html>
