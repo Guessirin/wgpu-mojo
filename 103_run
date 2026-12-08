@@ -1,8 +1,0 @@
-# 1. Compile all examples/web/*_web.mojo -> build/web/*.wasm
-pixi run build-web
-
-# 2. Verify all imports match standard webgpu.h scalar signatures
-pixi run check-web-imports
-
-# 3. Serve build/web/ and web/*.mjs locally at http://127.0.0.1:8000/
-pixi run serve-web
