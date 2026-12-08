@@ -105,7 +105,8 @@ fn calc_normal(p: vec3<f32>) -> vec3<f32> {
 }
 
 fn shade(frag_coord: vec2<f32>) -> vec3<f32> {
-    let uv = (frag_coord - 0.5 * U.resolution.xy) / U.resolution.y;
+    var uv = (frag_coord - 0.5 * U.resolution.xy) / U.resolution.y;
+    uv = -uv;
     let ro = vec3<f32>(0.0, 0.0, 2.5);
     let rd = normalize(vec3<f32>(uv.x, -uv.y, -1.2));
 
