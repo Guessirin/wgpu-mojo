@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>WebGPU Triangle</title>
+  <style>
+    body { margin: 0; background: #111; display: grid; place-items: center; height: 100vh; }
+    canvas { width: 600px; height: 600px; border: 1px solid #333; }
+  </style>
+</head>
+<body>
+  <canvas id="gpuCanvas" width="600" height="600"></canvas>
+
+  <script type="module">
+    async function initWebGPU() {
+      // 1. Check WebGPU support
+      if (!navigator.gpu) {
+        throw new Error("WebGPU is not supported in this browser.");
+      }
+
+      // 2. Request Adapter & Device
+      const adapter = await navigator.gpu.requestAdapter();
+      const device = await adapter.requestDevice();
+
+      // 3. Configure the Canvas Context
+      const canvas = document.getElementById("gpuCanvas");
+      const context = canvas.getContext("webgpu");
+      const canvasFormat = navigator.gpu.getPreferredCanvasFormat();
+
+      context.configure({
+        device,
+        format: canvasFormat,
+        alphaMode: "opaque",
+      });
+
+      // 4. Write WGSL Shaders (Hardcoded vertices for simplicity)
+      const shaderCode = /* wgsl */`
+        struct VertexOutput {
+          @builtin(position) position: vec4f,
+          @location(0) color: vec4f,
+        };
+
+        @vertex
+        fn vs_main(@builtin(vertex_index) vertexIndex: u32) -> VertexOutput {
+          // Define 3 vertices in Clip Space (-1.0 to 1.0)
+          var pos = array<vec2f, 3>(
+            vec2f( 0.0,  0.5),  // Top center
+            vec2f(-0.5, -0.5),  // Bottom left
+            vec2f( 0.5, -0.5)   // Bottom right
+          );
+
+          // Define RGB colors for each vertex
+          var colors = array<vec4f, 3>(
+            vec4f(1.0, 0.0, 0.0, 1.0), // Red
+            vec4f(0.0, 1.0, 0.0, 1.0), // Green
+            vec4f(0.0, 0.0, 1.0, 1.0)  // Blue
+          );
+
+          var out: VertexOutput;
+          out.position = vec4f(pos[vertexIndex], 0.0, 1.0);
+          out.color = colors[vertexIndex];
+          return out;
+        }
+
+        @fragment
+        fn fs_main(in: VertexOutput) -> @location(0) vec4f {
+          // Interpolated color from the vertex shader
+          return in.color;
+        }
+      `;
+
+      const shaderModule = device.createShaderModule({ code: shaderCode });
+
+      // 5. Create the Render Pipeline
+      const pipeline = device.createRenderPipeline({
+        layout: "auto",
+        vertex: {
+          module: shaderModule,
+          entryPoint: "vs_main",
+        },
+        fragment: {
+          module: shaderModule,
+          entryPoint: "fs_main",
+          targets: [{ format: canvasFormat }],
+        },
+        primitive: {
+          topology: "triangle-list",
+        },
+      });
+
+      // 6. Encode & Submit Drawing Commands
+      const commandEncoder = device.createCommandEncoder();
+      const textureView = context.getCurrentTexture().createView();
+
+      const renderPass = commandEncoder.beginRenderPass({
+        colorAttachments: [{
+          view: textureView,
+          clearValue: { r: 0.1, g: 0.1, b: 0.12, a: 1.0 }, // Dark background
+          loadOp: "clear",
+          storeOp: "store",
+        }],
+      });
+
+      renderPass.setPipeline(pipeline);
+      renderPass.draw(3); // Draw 3 vertices
+      renderPass.end();
+
+      // Submit commands to the GPU queue
+      device.queue.submit([commandEncoder.finish()]);
+    }
+
+    initWebGPU().catch(console.error);
+  </script>
+</body>
+</html>
