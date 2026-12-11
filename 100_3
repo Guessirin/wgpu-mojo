@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Mojo Wasm + PixiJS 3D</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #1a1a2e; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "pixi.js": "https://jsdelivr.net",
+        "@pixi/3d": "https://jsdelivr.net",
+        "@pixi/3d/extras": "https://jsdelivr.net"
+      }
+    }
+  </script>
+</head>
+<body>
+  <script type="module">
+    import { Application } from 'pixi.js';
+    import { View3D, Mesh3D, CubeGeometry, Material3D, DirectionalLight } from '@pixi/3d';
+    import { OrbitCamera } from '@pixi/3d/extras';
+
+    // 1. Load the compiled Mojo WebAssembly module
+    const { instance } = await WebAssembly.instantiateStreaming(fetch('./sim.wasm'));
+    const { step_angle, orbit_x, orbit_z } = instance.exports;
+
+    // 2. Initialize PixiJS 8 (WebGPU/WebGL)
+    const app = new Application();
+    await app.init({
+      preference: 'webgpu',
+      background: '#1a1a2e',
+      resizeTo: window,
+      antialias: true,
+    });
+    document.body.appendChild(app.canvas);
+
+    // 3. Set up PixiJS 3D scene
+    const view3d = new View3D({
+      autoResize: true,
+      environment: { skyColor: 0xc9d6ff, groundColor: 0x3a2f45 }
+    });
+    app.stage.addChild(view3d);
+
+    const cube = new Mesh3D({
+      geometry: new CubeGeometry(),
+      material: new Material3D({ baseColor: 0xff5533 })
+    });
+    view3d.root.addChild(cube);
+
+    const sun = new DirectionalLight({ intensity: 3 });
+    sun.position.set(2, 4, 3);
+    view3d.root.addChild(sun);
+
+    view3d.camera.position.set(0, 3, 6);
+    new OrbitCamera({ view: view3d });
+
+    // 4. Drive 3D transforms from Mojo Wasm on every frame
+    let angle = 0.0;
+    app.ticker.add((ticker) => {
+      const dt = ticker.deltaMS / 1000.0;
+      angle = step_angle(angle, dt);
+
+      cube.position.x = orbit_x(angle, 2.0);
+      cube.position.z = orbit_z(angle, 2.0);
+      cube.rotationQuaternion.setEulerAngles(0, angle * (180 / Math.PI), 0);
+    });
+  </script>
+</body>
+</html>
