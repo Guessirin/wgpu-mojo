@@ -148,11 +148,11 @@ fn mapKnight(p_in: vec3<f32>) -> f32 {
     var knight = smin(body, head, 0.12);
     knight = smin(knight, base, 0.08);
 
-    let socketPos = ep - vec3<f32>(0.245, 0.68, 0.10);
+    let socketPos = ep - vec3<f32>(0.255, 0.68, 0.125);
     let socket = sdEllipsoid(socketPos, vec3<f32>(0.055, 0.045, 0.075));
     knight = opSmoothSubtraction(socket, knight, 0.025);
     
-    let eyePos = ep - vec3<f32>(0.202, 0.68, 0.105);
+    let eyePos = ep - vec3<f32>(0.200, 0.66, 0.115);
     let eye = sdEllipsoid(eyePos, vec3<f32>(0.036, 0.042, 0.048));
     knight = smin(knight, eye, 0.0);   
     
