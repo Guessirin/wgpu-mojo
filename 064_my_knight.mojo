@@ -94,6 +94,11 @@ fn smin(a: f32, b: f32, k: f32) -> f32 {
     return mix(b, a, h) - k * h * (1.0 - h);
 }
 
+fn opSmoothSubtraction(d1: f32, d2: f32, k: f32) -> f32 {
+    let h = clamp(0.5 - 0.5 * (d2 + d1) / k, 0.0, 1.0);
+    return mix(d2, -d1, h) + k * h * (1.0 - h);
+}
+
 // Capsule SDF between points a and b
 fn sdCapsule(p: vec3<f32>, a: vec3<f32>, b: vec3<f32>, r1: f32, r2: f32) -> f32 {
     let pa = p - a;
@@ -106,6 +111,12 @@ fn sdCapsule(p: vec3<f32>, a: vec3<f32>, b: vec3<f32>, r1: f32, r2: f32) -> f32 
 fn sdCylinder(p: vec3<f32>, h: f32, r: f32) -> f32 {
     let d = abs(vec2<f32>(length(p.xz), p.y)) - vec2<f32>(r, h);
     return min(max(d.x, d.y), 0.0) + length(max(d, vec2<f32>(0.0)));
+}
+
+fn sdEllipsoid(p: vec3<f32>, r: vec3<f32>) -> f32 {
+    let k0 = length(p / r);
+    let k1 = length(p / (r * r));
+    return k0 * (k0 - 1.0) / k1;
 }
 
 // Main 3D SDF scene for the Chess Knight
@@ -137,6 +148,14 @@ fn mapKnight(p_in: vec3<f32>) -> f32 {
     var knight = smin(body, head, 0.12);
     knight = smin(knight, base, 0.08);
 
+    let socketPos = ep - vec3<f32>(0.245, 0.68, 0.10);
+    let socket = sdEllipsoid(socketPos, vec3<f32>(0.055, 0.045, 0.075));
+    knight = opSmoothSubtraction(socket, knight, 0.025);
+    
+    let eyePos = ep - vec3<f32>(0.202, 0.68, 0.105);
+    let eye = sdEllipsoid(eyePos, vec3<f32>(0.036, 0.042, 0.048));
+    knight = smin(knight, eye, 0.0);   
+    
     // 5. Hair / Flowing Mane along the back of the neck (material ID 2.0)
     // Tapered ridge running down the spine with sine-wave hair locks
     var mane = sdCapsule(p, vec3<f32>(0.0, 0.75, -0.16), vec3<f32>(0.0, -0.75, -0.32), 0.22, 0.26);
