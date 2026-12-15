@@ -1,0 +1,143 @@
+from time import perf_counter_ns
+from wgpu.instance import Instance
+from wgpu._backend.wgpu_native.structs import WGPUColor
+from wgpu.rendercanvas import RenderCanvas
+
+comptime SHADER_SRC = """
+struct Globals {
+    resolution: vec2<f32>,
+    time: f32,
+    pad: f32,
+};
+
+@group(0) @binding(0) var<uniform> u: Globals;
+
+struct VOut {
+    @builtin(position) pos: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+};
+
+@vertex
+fn vs_main(@builtin(vertex_index) vid: u32) -> VOut {
+    var pts = array<vec2<f32>, 3>(
+        vec2<f32>(-1.0, -3.0),
+        vec2<f32>(3.0, 1.0),
+        vec2<f32>(-1.0, 1.0)
+    );
+    var out: VOut;
+    let p = pts[vid];
+    out.pos = vec4<f32>(p, 0.0, 1.0);
+    out.uv = p;
+    return out;
+}
+
+fn smin(a: f32, b: f32, k: f32) -> f32 {
+    let h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+    return mix(b, a, h) - k * h * (1.0 - h);
+}
+
+fn rotY(p: vec3<f32>, a: f32) -> vec3<f32> {
+    let c = cos(a);
+    let s = sin(a);
+    return vec3<f32>(c * p.x + s * p.z, p.y, -s * p.x + c * p.z);
+}
+
+fn sdCapsule(p: vec3<f32>, a: vec3<f32>, b: vec3<f32>, r: f32) -> f32 {
+    let pa = p - a;
+    let ba = b - a;
+    let h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+    return length(pa - ba * h) - r;
+}
+
+fn sdCappedCyl(p: vec3<f32>, h: f32, r: f32) -> f32 {
+    let d = abs(vec2<f32>(length(p.xz), p.y)) - vec2<f32>(r, h);
+    return min(max(d.x, d.y), 0.0) + length(max(d, vec2<f32>(0.0)));
+}
+
+// Returns vec2(distance, material_id): 1.0 = body, 2.0 = hair mane
+fn mapKnight(raw_p: vec3<f32>) -> vec2<f32> {
+    let p = rotY(raw_p, u.time * 0.8);
+
+    // Pedestal base & collar rings
+    let base1 = sdCappedCyl(p - vec3<f32>(0.0, -1.15, 0.0), 0.14, 0.72);
+    let base2 = sdCappedCyl(p - vec3<f32>(0.0, -0.96, 0.0), 0.09, 0.56);
+    let collar = length(vec2<f32>(length(p.xz) - 0.44, p.y + 0.82)) - 0.07;
+    var body = smin(min(base1, base2), collar, 0.06);
+
+    // Chest, arched neck, head & muzzle
+    let chest = sdCapsule(p, vec3<f32>(0.0, -0.78, -0.05), vec3<f32>(0.0, -0.15, -0.12), 0.36);
+    let neck  = sdCapsule(p, vec3<f32>(0.0, -0.20, -0.10), vec3<f32>(0.0,  0.55, -0.02), 0.27);
+    let head  = sdCapsule(p, vec3<f32>(0.0,  0.52, -0.02), vec3<f32>(0.0,  0.32,  0.48), 0.19);
+    let jaw   = sdCapsule(p, vec3<f32>(0.0,  0.38,  0.06), vec3<f32>(0.0,  0.24,  0.44), 0.13);
+
+    body = smin(body, chest, 0.14);
+    body = smin(body, neck, 0.15);
+    body = smin(body, head, 0.12);
+    body = smin(body, jaw, 0.08);
+
+    // Ears (mirrored across X)
+    let ep = vec3<f32>(abs(p.x), p.y, p.z);
+    let ear = sdCapsule(ep, vec3<f32>(0.11, 0.64, -0.05), vec3<f32>(0.14, 0.90, -0.12), 0.045);
+    body = smin(body, ear, 0.04);
+
+    // Sculpted hair mane along the back crest of the neck
+    let crest = sdCapsule(p, vec3<f32>(0.0, -0.45, -0.34), vec3<f32>(0.0, 0.72, -0.22), 0.13);
+    let forelock = sdCapsule(p, vec3<f32>(0.0, 0.68, -0.14), vec3<f32>(0.0, 0.58, 0.16), 0.08);
+    // Strands carved via sine wave along Y + Z
+    let wave = sin(p.y * 28.0 + p.z * 10.0) * 0.022 + sin(p.x * 36.0) * 0.012;
+    let mane = min(crest, forelock) + wave;
+
+    let d = smin(body, mane, 0.05);
+    let mat = select(1.0, 2.0, mane < body + 0.015);
+    return vec2<f32>(d, mat);
+}
+
+fn calcNormal(p: vec3<f32>) -> vec3<f32> {
+    let e = vec2<f32>(0.002, 0.0);
+    return normalize(vec3<f32>(
+        mapKnight(p + e.xyy).x - mapKnight(p - e.xyy).x,
+        mapKnight(p + e.yxy).x - mapKnight(p - e.yxy).x,
+        mapKnight(p + e.yyx).x - mapKnight(p - e.yyx).x
+    ));
+}
+
+@fragment
+fn fs_main(in: VOut) -> @location(0) vec4<f32> {
+    let aspect = u.resolution.x / u.resolution.y;
+    let uv = vec2<f32>(in.uv.x * aspect, in.uv.y);
+
+    let ro = vec3<f32>(0.0, 0.05, 3.1);
+    let rd = normalize(vec3<f32>(uv * 0.85, -1.6));
+
+    var t = 0.0;
+    var mat = 0.0;
+    for (var i = 0; i < 96; i = i + 1) {
+        let hit = mapKnight(ro + rd * t);
+        if (hit.x < 0.0015) {
+            mat = hit.y;
+            break;
+        }
+        t = t + hit.x * 0.85;
+        if (t > 8.0) { break; }
+    }
+
+    if (mat == 0.0) {
+        let bg = mix(vec3<f32>(0.06, 0.07, 0.09), vec3<f32>(0.14, 0.16, 0.21), in.uv.y * 0.5 + 0.5);
+        return vec4<f32>(bg, 1.0);
+    }
+
+    let pos = ro + rd * t;
+    let n = calcNormal(pos);
+    let lightDir = normalize(vec3<f32>(0.7, 0.9, 0.6));
+    let diff = max(dot(n, lightDir), 0.0);
+    let rim = pow(1.0 - max(dot(n, -rd), 0.0), 3.0);
+
+    // Ivory marble body vs. warm bronze/gold sculpted hair mane
+    let ivory = vec3<f32>(0.91, 0.87, 0.79);
+    let bronze = vec3<f32>(0.76, 0.53, 0.26);
+    let albedo = select(ivory, bronze, mat > 1.5);
+
+    let col = albedo * (0.22 + 0.85 * diff) + vec3<f32>(0.25, 0.28, 0.35) * rim;
+    return vec4<f32>(pow(col, vec3<f32>(0.85)), 1.0);
+}
+"""
