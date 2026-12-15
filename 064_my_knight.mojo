@@ -139,7 +139,7 @@ fn mapKnight(p_in: vec3<f32>) -> f32 {
 
     // 5. Hair / Flowing Mane along the back of the neck (material ID 2.0)
     // Tapered ridge running down the spine with sine-wave hair locks
-    var mane = sdCapsule(p, vec3<f32>(0.0, 0.75, -0.16), vec3<f32>(0.0, -0.75, -0.32), 0.12, 0.16);
+    var mane = sdCapsule(p, vec3<f32>(0.0, 0.75, -0.16), vec3<f32>(0.0, -0.75, -0.32), 0.22, 0.26);
     // Flatten along X to make a sharp crest, then add flowing wave ridges
     let crestWidth = abs(p.x) - (0.06 + 0.03 * sin(p.y * 14.0 + p.z * 6.0));
     let hairStrands = sin(p.y * 28.0 - p.z * 10.0) * 0.015 + sin(p.x * 35.0) * 0.008;
