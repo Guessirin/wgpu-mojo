@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PixiJS 3D Example</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #1a1a2e;
+    }
+  </style>
+  <!-- Import map to resolve pixi.js and @pixi/3d from a CDN -->
+  <script type="importmap">
+    {
+      "imports": {
+        "pixi.js": "https://jsdelivr.net",
+        "@pixi/3d": "https://jsdelivr.net"
+      }
+    }
+  </script>
+</head>
+<body>
+  <script type="module">
+    import { Application } from 'pixi.js';
+    import {
+      View3D,
+      Mesh3D,
+      CubeGeometry,
+      Material3D,
+      DirectionalLight
+    } from '@pixi/3d';
+
+    async function init() {
+      // 1. Initialize PixiJS Application (prefers WebGPU, falls back to WebGL)
+      const app = new Application();
+      await app.init({
+        preference: 'webgpu',
+        resizeTo: window,
+        antialias: true,
+        background: 0x1a1a2e
+      });
+      document.body.appendChild(app.canvas);
+
+      // 2. Create a 3D View and add it to the 2D stage
+      const view3d = new View3D({
+        autoResize: true,
+        environment: {
+          skyColor: 0xc9d6ff,
+          groundColor: 0x3a2f45,
+          intensity: 0.6
+        }
+      });
+      app.stage.addChild(view3d);
+
+      // 3. Position the camera
+      view3d.camera.position.set(2.5, 2, 4);
+      view3d.camera.lookAt({ x: 0, y: 0, z: 0 });
+
+      // 4. Add a directional light
+      const sun = new DirectionalLight({
+        color: 0xffffff,
+        intensity: 3
+      });
+      sun.position.set(-3, 5, 2);
+      sun.lookAt({ x: 0, y: 0, z: 0 });
+      view3d.root.addChild(sun);
+
+      // 5. Create a 3D cube mesh
+      const cube = new Mesh3D({
+        geometry: new CubeGeometry(),
+        material: new Material3D({ baseColor: 0xe72264 })
+      });
+      view3d.root.addChild(cube);
+
+      // 6. Animate the cube
+      app.ticker.add((ticker) => {
+        cube.rotation.y += 0.01 * ticker.deltaTime;
+        cube.rotation.x += 0.005 * ticker.deltaTime;
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>
