@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>WebGPU sdSphere with u.mouse</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #111; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+  </style>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+  <script type="module">
+    const canvas = document.getElementById("canvas");
+    if (!navigator.gpu) {
+      document.body.innerHTML = "<p style='color:white;padding:20px'>WebGPU is not supported in this browser.</p>";
+      throw new Error("WebGPU not supported");
+    }
+
+    // 1. Initialize WebGPU
+    const adapter = await navigator.gpu.requestAdapter();
+    const device = await adapter.requestDevice();
+    const context = canvas.getContext("webgpu");
+    const format = navigator.gpu.getPreferredCanvasFormat();
+
+    // 2. WGSL Shader (Matches Slang Playground Uniform style)
+    const shaderCode = /* wgsl */`
+      struct Uniforms {
+        resolution: vec2<f32>,
+        mouse: vec2<f32>, // Normalized mouse coordinates [0.0, 1.0]
+        time: f32,
+      };
+
+      @group(0) @binding(0) var<uniform> u: Uniforms;
+
+      // Full-screen triangle vertex shader
+      @vertex
+      fn vs_main(@builtin(vertex_index) vertexIndex: u32) -> @builtin(position) vec4<f32> {
+        var pos = array<vec2<f32>, 3>(
+          vec2<f32>(-1.0, -1.0),
+          vec2<f32>( 3.0, -1.0),
+          vec2<f32>(-1.0,  3.0)
+        );
+        return vec4<f32>(pos[vertexIndex], 0.0, 1.0);
+      }
+
+      // Signed Distance Function for a Sphere
+      fn sdSphere(p: vec3<f32>, s: f32) -> f32 {
+        return length(p) - s;
+      }
+
+      // Scene SDF: Sphere position driven by u.mouse
+      fn map(p: vec3<f32>) -> f32 {
+        // Convert u.mouse from [0, 1] to [-1, 1] and correct aspect ratio
+        let aspect = u.resolution.x / u.resolution.y;
+        let m = (u.mouse * 2.0 - 1.0) * vec2<f32>(aspect, -1.0);
+        
+        let spherePos = vec3<f32>(m.x * 1.5, m.y * 1.5, 0.0);
+        return sdSphere(p - spherePos, 0.65);
+      }
+
+      // Central differences normal calculation
+      fn calcNormal(p: vec3<f32>) -> vec3<f32> {
+        let e = vec2<f32>(0.001, 0.0);
+        return normalize(vec3<f32>(
+          map(p + e.xyy) - map(p - e.xyy),
+          map(p + e.yxy) - map(p - e.yxy),
+          map(p + e.yyx) - map(p - e.yyx)
+        ));
+      }
+
+      @fragment
+      fn fs_main(@builtin(position) fragCoord: vec4<f32>) -> @location(0) vec4<f32> {
+        // Normalized pixel coordinates (from -1 to 1)
+        var uv = (fragCoord.xy / u.resolution) * 2.0 - 1.0;
+        uv.x *= u.resolution.x / u.resolution.y;
+        uv.y = -uv.y; // Flip Y so +Y is up
+
+        // Camera setup
+        let ro = vec3<f32>(0.0, 0.0, 3.0); // Ray origin
+        let rd = normalize(vec3<f32>(uv, -1.5)); // Ray direction
+
+        // Raymarching loop
+        var t = 0.0;
+        var hit = false;
+        for (var i = 0; i < 64; i++) {
+          let p = ro + rd * t;
+          let d = map(p);
+          if (d < 0.001) {
+            hit = true;
+            break;
+          }
+          t += d;
+          if (t > 10.0) { break; }
+        }
+
+        // Shading
+        var col = vec3<f32>(0.08, 0.09, 0.12); // Background
+        if (hit) {
+          let p = ro + rd * t;
+          let n = calcNormal(p);
+          let lightDir = normalize(vec3<f32>(0.8, 1.0, 1.2));
+          let diff = max(dot(n, lightDir), 0.0);
+          let ambient = 0.15;
+          col = vec3<f32>(0.2, 0.65, 1.0) * (diff + ambient);
+        }
+
+        return vec4<f32>(col, 1.0);
+      }
+    `;
+
+    // 3. Pipeline & Uniform Buffer Setup
+    const shaderModule = device.createShaderModule({ code: shaderCode });
+    const pipeline = device.createRenderPipeline({
+      layout: "auto",
+      vertex: { module: shaderModule, entryPoint: "vs_main" },
+      fragment: { module: shaderModule, entryPoint: "fs_main", targets: [{ format }] },
+      primitive: { topology: "triangle-list" },
+    });
+
+    // Uniform buffer: resolution (8 bytes) + mouse (8 bytes) + time (4 bytes) + padding = 32 bytes
+    const uniformData = new Float32Array(8);
+    const uniformBuffer = device.createBuffer({
+      size: uniformData.byteLength,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    });
+
+    const bindGroup = device.createBindGroup({
+      layout: pipeline.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: { buffer: uniformBuffer } }],
+    });
+
+    // 4. Track Mouse & Resize
+    let mouseX = 0.5;
+    let mouseY = 0.5;
+
+    window.addEventListener("pointermove", (e) => {
+      mouseX = e.clientX / window.innerWidth;
+      mouseY = e.clientY / window.innerHeight;
+    });
+
+    function resize() {
+      canvas.width = window.innerWidth * devicePixelRatio;
+      canvas.height = window.innerHeight * devicePixelRatio;
+      context.configure({ device, format, alphaMode: "opaque" });
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    // 5. Render Loop
+    function frame(now) {
+      uniformData[0] = canvas.width;
+      uniformData[1] = canvas.height;
+      uniformData[2] = mouseX;
+      uniformData[3] = mouseY;
+      uniformData[4] = now * 0.001;
+
+      device.queue.writeBuffer(uniformBuffer, 0, uniformData);
+
+      const encoder = device.createCommandEncoder();
+      const pass = encoder.beginRenderPass({
+        colorAttachments: [{
+          view: context.getCurrentTexture().createView(),
+          loadOp: "clear",
+          clearValue: { r: 0, g: 0, b: 0, a: 1 },
+          storeOp: "store",
+        }],
+      });
+
+      pass.setPipeline(pipeline);
+      pass.setBindGroup(0, bindGroup);
+      pass.draw(3);
+      pass.end();
+
+      device.queue.submit([encoder.finish()]);
+      requestAnimationFrame(frame);
+    }
+
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
