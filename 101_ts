@@ -1,0 +1,54 @@
+import { Application, RendererType } from 'pixi.js';
+import {
+  View3D,
+  Mesh3D,
+  SphereGeometry,
+  Material3D,
+  DirectionalLight,
+} from '@pixi/3d';
+
+async function init() {
+  const app = new Application();
+
+  // Check for 'indirect-first-instance' support, which @pixi/3d uses to draw meshes on WebGPU
+  const adapter = await navigator.gpu?.requestAdapter();
+  const supportsWebGPU = adapter?.features.has('indirect-first-instance');
+
+  await app.init({
+    preference: supportsWebGPU ? 'webgpu' : 'webgl',
+    resizeTo: window,
+    antialias: true,
+    background: '#10141f',
+  });
+
+  document.body.appendChild(app.canvas);
+  console.log('Active backend:', app.renderer.type === RendererType.WEBGPU ? 'WebGPU' : 'WebGL2');
+
+  // Create a 3D view and add it to the standard 2D stage
+  const view3d = new View3D({ autoResize: true });
+  app.stage.addChild(view3d);
+
+  // Add a 3D sphere mesh
+  const sphere = new Mesh3D({
+    geometry: new SphereGeometry({ radius: 0.8 }),
+    material: new Material3D({ baseColor: 0xe91e63 }),
+  });
+  view3d.root.addChild(sphere);
+
+  // Add lighting (meshes appear black without a light or environment)
+  const sun = new DirectionalLight({ color: 0xfff4e0, intensity: 3 });
+  sun.position.set(-3, 5, 2);
+  sun.lookAt(sphere.position);
+  view3d.root.addChild(sun);
+
+  // Position the camera away from the origin so it isn't inside the mesh
+  view3d.camera.position.set(0, 2, 4);
+  view3d.camera.lookAt(sphere.position);
+
+  // Animate on the ticker
+  app.ticker.add((ticker) => {
+    sphere.rotation.y += 0.01 * ticker.deltaTime;
+  });
+}
+
+init();
